@@ -231,12 +231,15 @@ jobs:
              sudo snap refresh ${SNAP_NAME} --channel latest/candidate
              \`\`\`
 
-          2. Connect the interfaces that aren't connected automatically:
+          2. The camera and microphone connect on their own, and your sign-in is kept through the desktop's secret portal. Only if Tala says it can't reach your keyring, connect:
 
              \`\`\`
              sudo snap connect ${SNAP_NAME}:password-manager-service
-             sudo snap connect ${SNAP_NAME}:camera
-             sudo snap connect ${SNAP_NAME}:audio-record
+             \`\`\`
+
+             And only if files dragged from a USB drive or another disk can't be read:
+
+             \`\`\`
              sudo snap connect ${SNAP_NAME}:removable-media
              \`\`\`
 
