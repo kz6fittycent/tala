@@ -7,12 +7,21 @@ import 'nc_api.dart';
 
 /// Why the keyring couldn't answer. Never holds a secret.
 class KeyringException implements Exception {
-  KeyringException({required this.locked, required this.message});
+  KeyringException({
+    required this.locked,
+    required this.message,
+    this.secretPortal,
+  });
 
   /// The user has to unlock it. Otherwise no keyring service answered, which
   /// can clear up by itself while a login session is still starting.
   final bool locked;
   final String message;
+
+  /// Whether the desktop's Secret portal answered, when no keyring did. Inside
+  /// a snap libsecret goes through that portal when it's there, so only
+  /// without it can the password-manager-service plug help. Null if unknown.
+  final bool? secretPortal;
 
   @override
   String toString() => 'KeyringException(locked: $locked, $message)';
@@ -33,9 +42,11 @@ class KeyringSecretStore implements SecretStore {
     try {
       return await _channel.invokeMethod<T>(method, args);
     } on PlatformException catch (e) {
+      final details = e.details;
       throw KeyringException(
         locked: e.code == 'locked',
         message: e.message ?? e.code,
+        secretPortal: details is Map ? details['secretPortal'] as bool? : null,
       );
     } on MissingPluginException {
       throw KeyringException(

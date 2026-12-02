@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tala/src/account_store.dart';
 import 'package:tala/src/nc_api.dart';
@@ -64,5 +65,39 @@ void main() {
     expect(await store.load(), isNull);
     secrets.items['account'] = '{"server": 1}';
     expect(await store.load(), isNull);
+  });
+
+  group('keyring channel errors', () {
+    const channel = MethodChannel('tala/keyring');
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<KeyringException> failWith(PlatformException e) async {
+      messenger.setMockMethodCallHandler(channel, (_) async => throw e);
+      try {
+        await KeyringSecretStore().read('account');
+      } on KeyringException catch (k) {
+        return k;
+      }
+      fail('no KeyringException');
+    }
+
+    test('carry whether the Secret portal answered', () async {
+      final none = await failWith(PlatformException(
+          code: 'unavailable', details: {'secretPortal': false}));
+      expect(none.locked, isFalse);
+      expect(none.secretPortal, isFalse);
+      final portal = await failWith(PlatformException(
+          code: 'unavailable', details: {'secretPortal': true}));
+      expect(portal.secretPortal, isTrue);
+    });
+
+    test('leave it unknown without details', () async {
+      final locked = await failWith(PlatformException(code: 'locked'));
+      expect(locked.locked, isTrue);
+      expect(locked.secretPortal, isNull);
+    });
   });
 }

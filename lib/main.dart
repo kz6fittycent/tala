@@ -350,7 +350,8 @@ class _StartPageState extends State<StartPage> {
           _api = creds == null ? null : NcApi(creds);
         });
       } on KeyringException catch (e) {
-        log('account: attempt $attempt: locked=${e.locked}: ${e.message}');
+        log('account: attempt $attempt: locked=${e.locked}, '
+            'portal=${e.secretPortal}: ${e.message}');
         if (!e.locked && attempt < _attempts) {
           await Future<void>.delayed(_retryDelay);
           if (!mounted) return;
@@ -402,7 +403,8 @@ class _StartPageState extends State<StartPage> {
               Text(
                 problem.locked
                     ? 'Tala keeps your sign-in there. Unlock it to continue.'
-                    : Platform.environment.containsKey('SNAP')
+                    : Platform.environment.containsKey('SNAP') &&
+                          problem.secretPortal == false
                     ? 'Tala keeps your sign-in there, but no keyring service '
                         'answered. The snap may need permission to use it:\n\n'
                         'sudo snap connect tala:password-manager-service'

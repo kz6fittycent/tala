@@ -46,11 +46,36 @@ static void respond_value(FlMethodCall* call, FlValue* value) {
   respond(call, response);
 }
 
+// libsecret makes the same check: in a snap or Flatpak it keeps secrets in its
+// own file, unlocked through this portal, whenever the portal answers. Only
+// without it does a snap need the password-manager-service plug, so Dart is
+// told which case a failure is. Reached on failures only, so a short blocking
+// call is acceptable.
+static gboolean secret_portal_present() {
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (bus == nullptr) {
+    return FALSE;
+  }
+  g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
+      bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+      "org.freedesktop.DBus.Properties", "Get",
+      g_variant_new("(ss)", "org.freedesktop.portal.Secret", "version"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 1000, nullptr, nullptr);
+  return reply != nullptr;
+}
+
 // The message comes from D-Bus and holds no secrets.
 static void respond_error(FlMethodCall* call, const gchar* code,
                           const gchar* message) {
+  g_autoptr(FlValue) details = nullptr;
+  if (g_strcmp0(code, kErrorUnavailable) == 0) {
+    details = fl_value_new_map();
+    fl_value_set_string_take(details, "secretPortal",
+                             fl_value_new_bool(secret_portal_present()));
+  }
   g_autoptr(FlMethodResponse) response =
-      FL_METHOD_RESPONSE(fl_method_error_response_new(code, message, nullptr));
+      FL_METHOD_RESPONSE(fl_method_error_response_new(code, message, details));
   respond(call, response);
 }
 
